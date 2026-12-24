@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Client search resolves field paths once per query. Global search keeps the space between values, and explicit field arrays retain their existing concatenation behavior.
+- Client sorting prepares comparators once and uses stable integer sorting for large eligible columns. Custom comparators and mixed data keep comparison sorting.
+- Built-in numeric summaries accumulate values directly without storing a second array of numbers.
+
 ## 1.8.1 — 2026-12-24
 
 - Virtual tables render a bounded window on the first frame and clamp it when the result set shrinks. Oversized virtual pages scale spacer heights to keep the last row reachable beyond browser scroll limits.

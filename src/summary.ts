@@ -8,7 +8,7 @@
 import type {
   Item, SummaryAggregation, SummaryContext, SummaryFn, SummaryRow, SummaryScope,
 } from './types/main';
-import { getItemValue, toComparableNumber } from './utils';
+import { createItemReader, toComparableNumber } from './utils';
 
 const AGGREGATIONS: readonly SummaryAggregation[] = [
   'sum', 'avg', 'min', 'max', 'count', 'length',
@@ -55,26 +55,6 @@ export function resolveSummaryRowMap(
   return {};
 }
 
-/** Numeric values only: null, undefined, '' and non-numeric strings are skipped. */
-function collectNumbers(items: Item[], column: string): number[] {
-  const numbers: number[] = [];
-  items.forEach((item) => {
-    const num = toComparableNumber(getItemValue(column, item));
-    if (num !== null) numbers.push(num);
-  });
-  return numbers;
-}
-
-/** Non-empty values, numeric or not (`count` counts filled cells). */
-function countFilled(items: Item[], column: string): number {
-  return items.reduce((acc, item) => {
-    const value = getItemValue(column, item);
-    if (value === '' || value == null) return acc;
-    if (Array.isArray(value) && value.length === 0) return acc;
-    return acc + 1;
-  }, 0);
-}
-
 /**
  * Run a built-in aggregation. Returns `null` when nothing qualifies, which the
  * table renders as an empty cell rather than a misleading `0`.
@@ -88,23 +68,30 @@ export function computeSummaryValue(
   column: string,
 ): number | null {
   if (aggregation === 'length') return items.length;
-  if (aggregation === 'count') return countFilled(items, column);
-
-  const numbers = collectNumbers(items, column);
-  if (numbers.length === 0) return null;
-
-  switch (aggregation) {
-    case 'sum':
-      return numbers.reduce((acc, num) => acc + num, 0);
-    case 'avg':
-      return numbers.reduce((acc, num) => acc + num, 0) / numbers.length;
-    case 'min':
-      return numbers.reduce((acc, num) => (num < acc ? num : acc));
-    case 'max':
-      return numbers.reduce((acc, num) => (num > acc ? num : acc));
-    default:
-      return null;
-  }
+  const read = createItemReader(column);
+  let count = 0;
+  let result = 0;
+  // Keep only the running value. Preserve input order and first-wins ties.
+  items.forEach((item) => {
+    const value = read(item);
+    if (aggregation === 'count') {
+      if (value !== '' && !(Array.isArray(value) && !value.length)) count += 1;
+      return;
+    }
+    const num = toComparableNumber(value);
+    if (num === null) return;
+    if (aggregation === 'min') {
+      if (!count || num < result) result = num;
+    } else if (aggregation === 'max') {
+      if (!count || num > result) result = num;
+    } else {
+      result += num;
+    }
+    count += 1;
+  });
+  if (aggregation === 'count') return count;
+  if (!count || !isSummaryAggregation(aggregation)) return null;
+  return aggregation === 'avg' ? result / count : result;
 }
 
 /**
