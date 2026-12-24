@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.2 — 2026-12-24
 
 - Client search resolves field paths once per query. Global search keeps the space between values, and explicit field arrays retain their existing concatenation behavior.
 - Client sorting prepares comparators once and uses stable integer sorting for large eligible columns. Custom comparators and mixed data keep comparison sorting.
