@@ -90,9 +90,9 @@ export default function usePageItems(
     if (!isMultipleSelectable.value) return itemsWithIndex.value;
     // multi select
     if (multipleSelectStatus.value === 'allSelected') {
-      return itemsWithIndex.value.map((item) => ({ checkbox: true, ...item }));
+      return itemsWithIndex.value.map((item) => ({ ...item, checkbox: true }));
     } if (multipleSelectStatus.value === 'noneSelected') {
-      return itemsWithIndex.value.map((item) => ({ checkbox: false, ...item }));
+      return itemsWithIndex.value.map((item) => ({ ...item, checkbox: false }));
     }
 
     const key = itemKey.value;
@@ -101,7 +101,7 @@ export default function usePageItems(
       return itemsWithIndex.value.map((item) => {
         const id = getItemIdentity(item, key);
         const isSelected = id !== undefined && selectedKeys.has(id);
-        return { checkbox: isSelected, ...item };
+        return { ...item, checkbox: isSelected };
       });
     }
 
@@ -110,7 +110,7 @@ export default function usePageItems(
       const isSelected = selectItemsComputed.value.some(
         (selectItem) => itemsMatch(selectItem, itemDeepCloned),
       );
-      return { checkbox: isSelected, ...item };
+      return { ...item, checkbox: isSelected };
     });
   });
 
@@ -118,6 +118,7 @@ export default function usePageItems(
     currentPageFirstIndex,
     currentPageLastIndex,
     multipleSelectStatus,
+    itemsInPage,
     pageItems,
   };
 }

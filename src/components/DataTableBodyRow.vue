@@ -43,7 +43,7 @@
         <SingleSelectCheckBox
           :checked="item[column]"
           :aria-label="`Select row ${index + 1}`"
-          @change="toggleSelectItem(item)"
+          @change="toggleSelectItem(item, index)"
         />
       </template>
       <slot
@@ -157,7 +157,7 @@ const props = defineProps({
     required: true,
   },
   toggleSelectItem: {
-    type: Function as PropType<(item: Item) => void>,
+    type: Function as PropType<(item: Item, index: number) => void>,
     required: true,
   },
   clickRow: {

@@ -2,6 +2,14 @@
 
 This package is an actively maintained fork/successor of [`vue3-easy-data-table`](https://github.com/HC200ok/vue3-easy-data-table).
 
+## Upgrading to 1.8.1
+
+Existing `v-model:items-selected` and `v-model:server-options` bindings continue to work. Selecting a row and changing server multi-sort now emit new arrays. If your parent relied on the table mutating the arrays directly, use these bindings or assign the values from `update:itemsSelected` and `update:serverOptions`. A parent can now reject an update by keeping its previous value.
+
+When changing server page size, set `page` and `rowsPerPage` together in the parent. The table follows both values without emitting a duplicate request. Choosing a size from the table still requests page 1.
+
+If you are upgrading from 1.7.1, column resizing remains off by default. See the 1.8.0 section below for RTL behavior.
+
 ## Package name
 
 | Before | After |

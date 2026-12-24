@@ -1,5 +1,5 @@
 import {
-  Ref, computed, ComputedRef, watch,
+  Ref, computed, ComputedRef, getCurrentInstance, shallowRef, watch,
 } from 'vue';
 import type { Header, Item, FilterOption, ServerSelectAll } from '../types/main';
 import type { ClientSortOptions, EmitsEventName } from '../types/internal';
@@ -49,7 +49,7 @@ export default function useTotalItems(
   });
   // items filtering
   const itemsFiltering = computed((): Item[] => {
-    let itemsFiltered = [...itemsSearching.value];
+    let itemsFiltered = itemsSearching.value;
     if (filterOptions.value) {
       filterOptions.value.forEach((option: FilterOption) => {
         itemsFiltered = itemsFiltered.filter((item) => {
@@ -84,12 +84,6 @@ export default function useTotalItems(
     }
     return itemsSearching.value;
   });
-
-  watch(itemsFiltering, (newVal) => {
-    if (filterOptions.value) {
-      emits('updateFilter', newVal);
-    }
-  }, { immediate: true, deep: true });
 
   const compareColumn = (sortBy: string, a: Item, b: Item): number => {
     const custom = findLeafHeader(headers.value, sortBy)?.sort;
@@ -148,10 +142,18 @@ export default function useTotalItems(
 
   const totalItemsLength = computed((): number => (isServerSideMode.value ? serverItemsLength.value : totalItems.value.length));
 
-  // multiple selecting
+  // One-way bindings historically accumulate clicks without a v-model handler.
+  // Keep their pending selection local. Controlled parents can reject an update.
+  const instance = getCurrentInstance();
+  const localSelection = shallowRef<Item[]>();
+  watch(itemsSelected, () => { localSelection.value = undefined; }, { flush: 'sync' });
   const selectItemsComputed = computed({
-    get: () => itemsSelected.value ?? [],
+    get: () => localSelection.value ?? itemsSelected.value ?? [],
     set: (value) => {
+      const props = instance?.vnode.props;
+      if (!props?.['onUpdate:itemsSelected'] && !props?.['onUpdate:items-selected']) {
+        localSelection.value = value;
+      }
       emits('update:itemsSelected', value);
     },
   });
@@ -214,16 +216,11 @@ export default function useTotalItems(
     if (isChecked) emits('selectAll');
   };
 
-  const toggleSelectItem = (item: Item): void => {
-    const isAlreadyChecked = item.checkbox;
-
-    delete item.checkbox;
-
-    delete item.index;
+  const toggleSelectItem = (source: Item, isAlreadyChecked: boolean): void => {
+    // Retain user fields (including index and checkbox) without copying table metadata.
+    const item = { ...source };
     if (!isAlreadyChecked) {
-      const selectItemsArr: Item[] = selectItemsComputed.value;
-      selectItemsArr.unshift(item);
-      selectItemsComputed.value = selectItemsArr;
+      selectItemsComputed.value = [item, ...selectItemsComputed.value];
       emits('selectRow', item);
     } else {
       const key = itemKey.value;
@@ -242,6 +239,7 @@ export default function useTotalItems(
   };
 
   return {
+    itemsFiltering,
     totalItems,
     selectItemsComputed,
     totalItemsLength,

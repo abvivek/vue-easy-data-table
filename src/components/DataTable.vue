@@ -199,7 +199,7 @@
             :is-row-expandable="isRowExpandable"
             :is-row-expanding="isRowExpanding"
             :update-expanding-item-index-list="updateExpandingItemIndexList"
-            :toggle-select-item="toggleSelectItem"
+            :toggle-select-item="togglePageItem"
             :click-row="clickRow"
             :context-menu-row="contextMenuRow"
             :get-fixed-distance="getFixedDistance"
@@ -376,7 +376,7 @@
 <script setup lang="ts">
 import {
   useSlots, computed, toRefs, toRef, ref, watch, provide, onMounted, onBeforeUnmount, nextTick, PropType,
-  type CSSProperties,
+  getCurrentInstance, onBeforeUpdate, type CSSProperties,
 } from 'vue';
 
 import MultipleSelectCheckBox from './MultipleSelectCheckBox.vue';
@@ -664,6 +664,7 @@ const {
 );
 
 const {
+  itemsFiltering,
   totalItems,
   selectItemsComputed,
   totalItemsLength,
@@ -708,6 +709,7 @@ const {
   currentPageFirstIndex,
   currentPageLastIndex,
   multipleSelectStatus,
+  itemsInPage,
   pageItems,
 } = usePageItems(
   currentPaginationNumber,
@@ -721,6 +723,10 @@ const {
   totalItemsLength,
   itemKey,
 );
+
+const togglePageItem = (row: Item, index: number) => {
+  toggleSelectItem(itemsInPage.value[index], Boolean(row.checkbox));
+};
 
 const prevPageEndIndex = computed(() => {
   if (currentPaginationNumber.value === 0) return 0;
@@ -1194,7 +1200,7 @@ watch(loading, (newVal, oldVal) => {
 watch(rowsPerPageRef, (value) => {
   if (!isServerSideMode.value) {
     updatePage(1);
-  } else {
+  } else if (value !== serverOptions.value?.rowsPerPage) {
     updateServerOptionsRowsPerPage(value);
   }
 });
@@ -1216,14 +1222,33 @@ watch([currentPaginationNumber, clientSortOptions, searchField, searchValue, fil
   clearExpandingItemIndexList();
 }, { deep: true });
 
-watch(pageItems, (value) => {
-  emits('updatePageItems', value);
-}, { deep: true });
+// Declared emit listeners live on the vnode, outside $attrs. Only subscribers
+// need recursive tracking. Recheck on updates to support changing listeners.
+const instance = getCurrentInstance();
+function watchItemEvent(
+  event: 'updatePageItems' | 'updateTotalItems' | 'updateFilter',
+  source: () => Item[] | null,
+) {
+  const key = `on${event[0].toUpperCase()}${event.slice(1)}`;
+  let stop: (() => void) | undefined;
+  const sync = (initial: boolean) => {
+    const props = instance?.vnode.props;
+    if (!props?.[key] && !props?.[`${key}Once`]) {
+      stop?.();
+      stop = undefined;
+    } else if (!stop) {
+      stop = watch(source, (value) => {
+        if (value) emits(event, value);
+      }, { deep: true, immediate: initial && event === 'updateFilter' });
+    }
+  };
+  sync(true);
+  onBeforeUpdate(() => sync(false));
+}
 
-watch(totalItems, (value) => {
-  emits('updateTotalItems', value);
-}, { deep: true });
-
+watchItemEvent('updatePageItems', () => pageItems.value);
+watchItemEvent('updateTotalItems', () => totalItems.value);
+watchItemEvent('updateFilter', () => (filterOptions.value ? itemsFiltering.value : null));
 
 defineExpose({
   currentPageFirstIndex,

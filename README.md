@@ -11,7 +11,7 @@
 
 A Vue 3 data table with sorting, search, pagination, selection, fixed columns, and slots — plus opt-in virtual rows, grouped headers, and better server-side DX.
 
-This is an actively maintained fork of [`vue3-easy-data-table`](https://github.com/HC200ok/vue3-easy-data-table). **1.8.0** is drop-in compatible with upstream 1.5.x; new APIs are additive.
+This is an actively maintained fork of [`vue3-easy-data-table`](https://github.com/HC200ok/vue3-easy-data-table). **1.8.1** is drop-in compatible with upstream 1.5.x; new APIs are additive.
 
 ```bash
 npm install vue-easy-data-table
@@ -21,11 +21,15 @@ npm install vue-easy-data-table
   <img src="./images/demo.png" alt="Table demo" />
 </p>
 
+### Upgrading to 1.8.1
+
+Virtual tables now keep the last record reachable on very tall pages and recover when filtering shrinks the result set. The server footer follows parent page-size changes. If you handle selection or server sorting, see the [model binding notes](./MIGRATION.md#upgrading-to-181).
+
 ## Why this fork
 
 Upstream last published in 2023. This package keeps the same component API and CSS class hooks, and ships fixes plus features that were stuck as README todos:
 
-| 1.8.0 | What you get |
+| 1.8.1 | What you get |
 | --- | --- |
 | **Column resize** | Opt-in `column-resizable` handles; `v-model:column-widths` (does not mutate `headers`) |
 | **RTL** | Sticky columns, shadow, borders, and pagination follow `dir="rtl"` |
@@ -137,7 +141,7 @@ Component name, props, slots, emits, and CSS classes stay the same. Details: **[
 | --- | --- |
 | [docs/API.md](./docs/API.md) | Props, slots, emits, expose, CSS variables |
 | [docs/RECIPES.md](./docs/RECIPES.md) | Vue 3 SFC examples |
-| [MIGRATION.md](./MIGRATION.md) | Rename + 1.6.x–1.8.0 additive behavior |
+| [MIGRATION.md](./MIGRATION.md) | Rename + 1.6.x–1.8.1 additive behavior |
 | [CHANGELOG.md](./CHANGELOG.md) | Release notes |
 | [AGENTS.md](./AGENTS.md) | Install rules and pitfalls (also for AI agents) |
 | [Upstream feature gallery](https://hc200ok.github.io/vue3-easy-data-table-doc/) | Visual examples; APIs still apply |

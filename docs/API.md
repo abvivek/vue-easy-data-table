@@ -168,6 +168,10 @@ These types plus helpers `computeSummaryValue`, `isSummaryAggregation`, and `res
 
 **Auto-disable (falls back to full page render):** `#expand` present; `#body-prepend` / `#body-append` present; missing/non-positive `virtual-row-height`. Custom `#body` replaces tbody (virtual N/A). Prefer `item-key` + `table-height`.
 
+Since 1.8.1 the initial render is windowed even before the viewport is measured. When a page exceeds the browser's scroll range, the table scales the empty spacers and keeps rendered rows at their configured height. On these pages, multiplying a row index by its height no longer gives an exact scroll position. Filtering down to fewer rows clamps the visible window.
+
+Virtualization limits DOM rows. Client search, sorting and summaries still process the applicable records. Subscribing to `updateTotalItems` also enables deep tracking of the full result. For very large datasets, use server mode to bound client work.
+
 ### Layout / columns / chrome
 
 | Prop | Type | Default | Description |

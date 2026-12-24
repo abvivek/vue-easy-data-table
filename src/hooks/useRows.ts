@@ -1,4 +1,4 @@
-import { ref, Ref, computed } from 'vue';
+import { ref, Ref, computed, watch } from 'vue';
 import type { ServerOptions } from '../types/main';
 
 export default function useRows(
@@ -15,6 +15,10 @@ export default function useRows(
   });
 
   const rowsPerPageRef = ref(serverOptions.value ? serverOptions.value.rowsPerPage : rowsPerPage.value);
+
+  watch(() => serverOptions.value?.rowsPerPage ?? rowsPerPage.value, (size) => {
+    rowsPerPageRef.value = size;
+  });
 
   const updateRowsPerPage = (option: number) => {
     rowsPerPageRef.value = option;

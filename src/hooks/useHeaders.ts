@@ -59,7 +59,7 @@ export default function useHeaders(
     // multi sort
     if (Array.isArray(sortByValue) && Array.isArray(sortTypeValue)) {
       return {
-        sortBy: sortByValue,
+        sortBy: [...sortByValue],
         sortDesc: sortTypeValue.map((val: SortType) => val === 'desc'),
       };
     }

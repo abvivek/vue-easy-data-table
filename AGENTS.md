@@ -11,7 +11,7 @@ Actively maintained fork/successor of [`vue3-easy-data-table`](https://github.co
 | **npm package** | `vue-easy-data-table` |
 | **Default export** | `Vue3EasyDataTable` (register as `EasyDataTable` if you prefer) |
 | **Named export** | `{ Vue3EasyDataTable }` |
-| **Public API** | Drop-in compatible with upstream; additive props through 1.7.x |
+| **Public API** | Drop-in compatible with upstream; additive props through 1.8.x |
 
 ## Install + import
 
@@ -92,4 +92,4 @@ Full local benches (not CI-gated on timings): `npm run bench`.
 
 ## Versioning
 
-Current line is **`1.8.0`** (see `package.json`). Public API is drop-in compatible with upstream 1.5.x; 1.6.x adds `item-key`, `virtual*`, `server-select-all`, a11y, grouped headers, and `#customize-headers` sticky helpers; 1.7.0 adds the built-in totals (summary) row; 1.7.1 is additive (`length`, named aggregator exports, optional nested `summary-row`); 1.8.0 adds opt-in column resize and RTL sticky/layout.
+Current line is **`1.8.1`** (see `package.json`). Public API is drop-in compatible with upstream 1.5.x; 1.6.x adds `item-key`, `virtual*`, `server-select-all`, a11y, grouped headers, and `#customize-headers` sticky helpers; 1.7.0 adds the built-in totals (summary) row; 1.7.1 is additive (`length`, named aggregator exports, optional nested `summary-row`); 1.8.0 adds opt-in column resize and RTL sticky/layout.

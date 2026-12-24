@@ -25,12 +25,26 @@ export default function useVirtualRows(
   fallbackViewport: Ref<number | null | undefined>,
 ) {
   const scrollTop = ref(0);
-  const viewportHeight = ref(0);
+  const viewportHeight = ref(fallbackViewport.value ?? 0);
   const headerOffset = ref(0);
+
+  // Browsers clamp tall tables (about 33.5M CSS pixels in Chromium).
+  // Measure once for large pages, leaving room for headers and the footer.
+  const heightLimit = ref(32_000_000);
+  let measuredLimit = false;
 
   const updateMetrics = () => {
     const el = scrollContainer.value;
     if (!el) return;
+    if (!measuredLimit && enabled.value && pageItems.value.length * (rowHeight.value ?? 0) > 16_000_000) {
+      const probe = el.ownerDocument.createElement('div');
+      probe.style.cssText = 'position:fixed;visibility:hidden;width:1px;height:34000000px';
+      el.ownerDocument.body.appendChild(probe);
+      const limit = probe.offsetHeight;
+      probe.remove();
+      if (limit > 0) heightLimit.value = Math.min(heightLimit.value, Math.floor(limit * 0.96));
+      measuredLimit = true;
+    }
     scrollTop.value = el.scrollTop;
     const measured = el.clientHeight;
     viewportHeight.value = measured > 0
@@ -81,7 +95,7 @@ export default function useVirtualRows(
     if (enabled.value) updateMetrics();
   });
 
-  watch(fallbackViewport, () => {
+  watch([fallbackViewport, rowHeight], () => {
     if (enabled.value) updateMetrics();
   });
 
@@ -93,22 +107,31 @@ export default function useVirtualRows(
         start: 0, end: count, offsetTop: 0, offsetBottom: 0,
       };
     }
-    // Unknown viewport → render all (safe) rather than an empty window.
-    if (viewportHeight.value <= 0) {
-      return {
-        start: 0, end: count, offsetTop: 0, offsetBottom: 0,
-      };
-    }
+    // Bound the first render even when the container can only be measured after mount.
+    const height = viewportHeight.value > 0 ? viewportHeight.value : h * 10;
     const over = Math.max(0, overscan.value);
     const contentScroll = Math.max(0, scrollTop.value - headerOffset.value);
-    const start = Math.max(0, Math.floor(contentScroll / h) - over);
-    const visible = Math.ceil(viewportHeight.value / h) + 1;
-    const end = Math.min(count, start + visible + over * 2);
+    // Map physical scroll travel to logical row travel. Only the spacers
+    // are compressed, so each rendered row keeps its configured height.
+    const extent = Math.min(count * h, heightLimit.value);
+    const travel = Math.max(1, extent - height);
+    const extra = count * h - extent;
+    const shift = Math.round(extra * Math.min(1, contentScroll / travel));
+    const visible = Math.ceil(height / h) + 1;
+    const size = visible + over * 2;
+    // A stale scrollTop can outlive the previous result set.
+    const start = Math.min(
+      Math.max(0, count - size),
+      Math.max(0, Math.floor((contentScroll + shift) / h) - over),
+    );
+    const end = Math.min(count, start + size);
+    const remaining = Math.max(0, extent - (end - start) * h);
+    const offsetTop = Math.max(0, Math.min(remaining, start * h - shift));
     return {
       start,
       end,
-      offsetTop: start * h,
-      offsetBottom: Math.max(0, (count - end) * h),
+      offsetTop,
+      offsetBottom: remaining - offsetTop,
     };
   });
 

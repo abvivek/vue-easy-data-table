@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.1 — 2026-12-24
+
+- Virtual tables render a bounded window on the first frame and clamp it when the result set shrinks. Oversized virtual pages scale spacer heights to keep the last row reachable beyond browser scroll limits.
+- Paginated tables skip unnecessary array copies and deep item tracking for events without listeners. Subscribed item events still track nested changes.
+- Parent page-size updates refresh the footer. Updating server options from the parent does not trigger another page-size request.
+- Row selection and server multi-sort emit new arrays. Bind `v-model:items-selected` and `v-model:server-options` to keep parent state synchronized. Code depending on in-place mutation of input arrays should handle the corresponding update events.
+
 ## 1.8.0
 
 Additive column resize and RTL layout (no breaking API; 1.7.x consumers stay drop-in):

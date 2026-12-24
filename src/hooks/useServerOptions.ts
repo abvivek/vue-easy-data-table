@@ -54,19 +54,20 @@ export default function useServerOptions(
     if (serverOptionsComputed.value) {
       if (multiSort.value && Array.isArray(serverOptionsComputed.value.sortBy)
       && Array.isArray(serverOptionsComputed.value.sortType)) {
-        // Multi-sort mutates the parent's sort arrays in place (legacy behavior).
-        // Custom serverOptions fields are already preserved on the parent object.
-        const index = serverOptionsComputed.value.sortBy.findIndex((val: string) => val === newSortBy);
-        if (index === -1 && newSortType !== null) {
-          serverOptionsComputed.value.sortBy.push(newSortBy);
-          serverOptionsComputed.value.sortType.push(newSortType);
-        }
+        const sortBy = [...serverOptionsComputed.value.sortBy];
+        const sortType = [...serverOptionsComputed.value.sortType];
+        const index = sortBy.indexOf(newSortBy);
         if (newSortType === null) {
-          serverOptionsComputed.value.sortBy.splice(index, 1);
-          serverOptionsComputed.value.sortType.splice(index, 1);
+          if (index < 0) return;
+          sortBy.splice(index, 1);
+          sortType.splice(index, 1);
+        } else if (index < 0) {
+          sortBy.push(newSortBy);
+          sortType.push(newSortType);
         } else {
-          serverOptionsComputed.value.sortType[index] = newSortType;
+          sortType[index] = newSortType;
         }
+        serverOptionsComputed.value = { ...serverOptionsComputed.value, sortBy, sortType };
       } else {
         serverOptionsComputed.value = {
           ...serverOptionsComputed.value,
