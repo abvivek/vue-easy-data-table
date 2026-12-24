@@ -4,10 +4,10 @@ import {
 import type { Header, Item, FilterOption, ServerSelectAll } from '../types/main';
 import type { ClientSortOptions, EmitsEventName } from '../types/internal';
 import {
-  getItemValue, escapeRegExp, toSearchString, compareValues,
+  createItemReader, getItemValue, escapeRegExp, toSearchString,
   itemsMatch, getItemIdentity, buildIdentitySet,
 } from '../utils';
-import { findLeafHeader } from '../headerTree';
+import { sortItems } from '../sortItems';
 
 export default function useTotalItems(
   clientSortOptions: Ref<ClientSortOptions | null>,
@@ -18,35 +18,39 @@ export default function useTotalItems(
   searchField: Ref<string | string[]>,
   searchValue: Ref<string>,
   serverItemsLength: Ref<number>,
-  multiSort: Ref<boolean>,
   itemKey: Ref<string>,
   serverSelectAll: Ref<ServerSelectAll>,
   headers: Ref<Header[]>,
   emits: (event: EmitsEventName, ...args: any[]) => void,
 ) {
-  const generateSearchingTarget = (item: Item): string => {
-    if (typeof searchField.value === 'string' && searchField.value !== '') {
-      return toSearchString(getItemValue(searchField.value, item));
-    }
-    if (Array.isArray(searchField.value)) {
-      let searchString = '';
-      searchField.value.forEach((field) => {
-        searchString += toSearchString(getItemValue(field, item));
-      });
-      return searchString;
-    }
-    return Object.values(item).map((value) => toSearchString(value)).join(' ');
-  };
-
-  // items searching
   const itemsSearching = computed((): Item[] => {
-    // searching feature is not available in server-side mode
-    if (!isServerSideMode.value && searchValue.value !== '') {
-      const regex = new RegExp(escapeRegExp(searchValue.value), 'i');
-      return items.value.filter((item) => regex.test(generateSearchingTarget(item)));
+    if (isServerSideMode.value || searchValue.value === '') return items.value;
+    const regex = new RegExp(escapeRegExp(searchValue.value), 'i');
+    const field = searchField.value;
+    if (typeof field === 'string' && field !== '') {
+      const read = createItemReader(field);
+      return items.value.filter(item => regex.test(toSearchString(read(item))));
     }
-    return items.value;
+    if (Array.isArray(field)) {
+      const readers = field.map(createItemReader);
+      return items.value.filter((item) => {
+        // Explicit fields historically concatenate without separators.
+        let target = '';
+        for (const read of readers) target += toSearchString(read(item));
+        return regex.test(target);
+      });
+    }
+    return items.value.filter((item) => {
+      const values = Object.values(item);
+      let target = '';
+      for (let i = 0; i < values.length; i += 1) {
+        if (i) target += ' ';
+        target += toSearchString(values[i]);
+      }
+      return regex.test(target);
+    });
   });
+
   // items filtering
   const itemsFiltering = computed((): Item[] => {
     let itemsFiltered = itemsSearching.value;
@@ -85,59 +89,17 @@ export default function useTotalItems(
     return itemsSearching.value;
   });
 
-  const compareColumn = (sortBy: string, a: Item, b: Item): number => {
-    const custom = findLeafHeader(headers.value, sortBy)?.sort;
-    if (typeof custom === 'function') {
-      const compared = custom(a, b);
-      return Number.isFinite(compared) ? compared : 0;
-    }
-    return compareValues(getItemValue(sortBy, a), getItemValue(sortBy, b));
-  };
-
-  const applySortDirection = (compared: number, sortDesc: boolean): number => {
-    if (compared < 0) return sortDesc ? 1 : -1;
-    if (compared > 0) return sortDesc ? -1 : 1;
-    return 0;
-  };
-
-  function recursionMuiltSort(sortByArr: string[], sortDescArr: boolean[], itemsToSort: Item[], index: number): Item[] {
-    const sortBy = sortByArr[index];
-    const sortDesc = sortDescArr[index];
-    // Always sort a copy — never mutate the input array inside a computed path.
-    const base = index === 0
-      ? itemsToSort
-      : recursionMuiltSort(sortByArr, sortDescArr, itemsToSort, index - 1);
-    return [...base].sort((a: Item, b: Item) => {
-      let isAllSame = true;
-      for (let i = 0; i < index; i += 1) {
-        if (compareColumn(sortByArr[i], a, b) !== 0) {
-          isAllSame = false;
-          break;
-        }
-      }
-      if (isAllSame) {
-        return applySortDirection(compareColumn(sortBy as string, a, b), sortDesc);
-      }
-      return 0;
-    });
-  }
-
-  // flow: searching => filtering => sorting
-  // (last step: sorting)
   const totalItems = computed((): Item[] => {
     if (isServerSideMode.value) return items.value;
-    if (clientSortOptions.value === null) return itemsFiltering.value;
-    const { sortBy, sortDesc } = clientSortOptions.value;
-    const itemsFilteringSorted = [...itemsFiltering.value];
-    // multi sort
-    if (multiSort && Array.isArray(sortBy) && Array.isArray(sortDesc)) {
-      if (sortBy.length === 0) return itemsFilteringSorted;
-      return recursionMuiltSort(sortBy, sortDesc, itemsFilteringSorted, sortBy.length - 1);
-    }
-
-    return [...itemsFilteringSorted].sort((a, b) => (
-      applySortDirection(compareColumn(sortBy as string, a, b), sortDesc as boolean)
-    ));
+    const options = clientSortOptions.value;
+    if (!options) return itemsFiltering.value;
+    const { sortBy, sortDesc } = options;
+    return sortItems(
+      itemsFiltering.value,
+      headers.value,
+      Array.isArray(sortBy) ? sortBy : [sortBy],
+      Array.isArray(sortDesc) ? sortDesc : [sortDesc],
+    );
   });
 
   const totalItemsLength = computed((): number => (isServerSideMode.value ? serverItemsLength.value : totalItems.value.length));

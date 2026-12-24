@@ -1,26 +1,23 @@
 import type { Item } from './types/main';
 
-export function getItemValue(column: string, item: Item) {
-  if (column.includes('.')) {
-    const keys = column.split('.');
-    const { length } = keys;
+/** Resolve a field path once per operation while retaining Vue's reactive property reads. */
+export function createItemReader(column: string) {
+  if (!column.includes('.')) return (item: Item) => item[column] ?? '';
+  const keys = column.split('.');
+  return (item: Item) => readPath(keys, item);
+}
 
-    let content;
-    let i = 0;
-
-    while (i < length) {
-      if (i === 0) {
-        content = item[keys[0]];
-      } else if (content && typeof content === 'object') {
-        content = content[keys[i]];
-      } else {
-        content = '';
-        break;
-      }
-      i += 1;
-    }
-    return content ?? '';
+function readPath(keys: string[], item: Item) {
+  let value = item[keys[0]];
+  for (let i = 1; i < keys.length; i += 1) {
+    if (!value || typeof value !== 'object') return '';
+    value = value[keys[i]];
   }
+  return value ?? '';
+}
+
+export function getItemValue(column: string, item: Item) {
+  if (column.includes('.')) return readPath(column.split('.'), item);
   return item[column] ?? '';
 }
 

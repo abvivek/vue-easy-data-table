@@ -679,7 +679,6 @@ const {
   searchField,
   searchValue,
   serverItemsLength,
-  multiSort,
   itemKey,
   serverSelectAll,
   headers,
